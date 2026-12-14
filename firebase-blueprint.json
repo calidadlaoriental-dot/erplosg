@@ -1,0 +1,427 @@
+{
+  "entities": {
+    "Obrador": {
+      "title": "Obrador",
+      "description": "Espacio de trabajo compartido de pastelería/obrador APPCC",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "name": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 120
+        },
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["id", "name", "ownerId", "createdAt", "updatedAt"]
+    },
+    "ObradorMember": {
+      "title": "ObradorMember",
+      "description": "Membresía y rol autorizado en el obrador (sin PII)",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "obradorId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "displayName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "role": {
+          "type": "string",
+          "enum": ["admin", "calidad", "produccion", "logistica", "limpieza", "tiendas", "inspector"],
+          "maxLength": 32
+        },
+        "active": {
+          "type": "boolean"
+        },
+        "addedBy": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["uid", "obradorId", "displayName", "role", "active", "addedBy", "createdAt", "updatedAt"]
+    },
+    "MemberPrivatePii": {
+      "title": "MemberPrivatePii",
+      "description": "Datos personales aislados (email/teléfono) de un miembro del obrador",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "email": {
+          "type": "string",
+          "format": "email",
+          "maxLength": 160
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["uid", "email", "updatedAt"]
+    },
+    "ObradorSetting": {
+      "title": "ObradorSetting",
+      "description": "Configuración compartida del obrador (instalaciones, equipos, zonas, límites, alertas, ERP)",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "enum": ["instalaciones", "equipos", "zonas", "limits", "alerts", "erp"],
+          "maxLength": 32
+        },
+        "obradorId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "authorUid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "data": {
+          "type": "object"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["id", "obradorId", "authorUid", "data", "createdAt", "updatedAt"]
+    },
+    "RecetaDoc": {
+      "title": "RecetaDoc",
+      "description": "Receta maestra sin gluten o escandallo sincronizado con ERP",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "obradorId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "authorUid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "producto": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 140
+        },
+        "siglas": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 16
+        },
+        "activo": {
+          "type": "boolean"
+        },
+        "origenErp": {
+          "type": "string",
+          "enum": ["manual", "odoo", "rest_api"],
+          "maxLength": 20
+        },
+        "payload": {
+          "type": "object"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["id", "obradorId", "authorUid", "producto", "siglas", "activo", "origenErp", "payload", "createdAt", "updatedAt"]
+    },
+    "WorkerDoc": {
+      "title": "WorkerDoc",
+      "description": "Operario autorizado en planta con hash de PIN y departamentos",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "obradorId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "authorUid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "nombre": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "pinHash": {
+          "type": "string",
+          "minLength": 32,
+          "maxLength": 160
+        },
+        "activo": {
+          "type": "boolean"
+        },
+        "deptos": {
+          "type": "array"
+        },
+        "instalacionId": {
+          "type": "string",
+          "maxLength": 64
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["id", "obradorId", "authorUid", "nombre", "pinHash", "activo", "deptos", "instalacionId", "createdAt", "updatedAt"]
+    },
+    "AppccRecordDoc": {
+      "title": "AppccRecordDoc",
+      "description": "Registro operativo APPCC, trazabilidad, stock, OT o calidad sincronizado en tiempo real",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "obradorId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "authorUid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "type": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 40
+        },
+        "ts": {
+          "type": "number"
+        },
+        "fecha": {
+          "type": "string",
+          "minLength": 10,
+          "maxLength": 20,
+          "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$"
+        },
+        "instalacionId": {
+          "type": "string",
+          "maxLength": 64
+        },
+        "estado": {
+          "type": "string",
+          "maxLength": 40
+        },
+        "verified": {
+          "type": "boolean"
+        },
+        "payload": {
+          "type": "object"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["id", "obradorId", "authorUid", "type", "ts", "fecha", "instalacionId", "estado", "verified", "payload", "createdAt", "updatedAt"]
+    },
+    "ObradorInvite": {
+      "title": "ObradorInvite",
+      "description": "Autorización de acceso por correo Google verificado para terminales o personal",
+      "type": "object",
+      "properties": {
+        "email": {
+          "type": "string",
+          "format": "email",
+          "maxLength": 160
+        },
+        "obradorId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "role": {
+          "type": "string",
+          "enum": ["admin", "calidad", "produccion", "logistica", "limpieza", "tiendas", "inspector"],
+          "maxLength": 32
+        },
+        "active": {
+          "type": "boolean"
+        },
+        "addedBy": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["email", "obradorId", "role", "active", "addedBy", "createdAt", "updatedAt"]
+    },
+    "PinVaultDoc": {
+      "title": "PinVaultDoc",
+      "description": "Custodia confidencial de PIN operativo accesible exclusivamente por Resp. Calidad",
+      "type": "object",
+      "properties": {
+        "workerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "obradorId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "pin": {
+          "type": "string",
+          "minLength": 4,
+          "maxLength": 6,
+          "pattern": "^[0-9]{4,6}$"
+        },
+        "updatedBy": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["workerId", "obradorId", "pin", "updatedBy", "updatedAt"]
+    }
+  },
+  "firestore": {
+    "/obradores/{obradorId}": {
+      "schema": { "$ref": "#/entities/Obrador" },
+      "description": "Documento raíz del obrador / empresa APPCC"
+    },
+    "/obradores/{obradorId}/invites/{inviteEmail}": {
+      "schema": { "$ref": "#/entities/ObradorInvite" },
+      "description": "Invitaciones autorizadas por correo Google para terminales adicionales"
+    },
+    "/obradores/{obradorId}/members/{memberUid}": {
+      "schema": { "$ref": "#/entities/ObradorMember" },
+      "description": "Miembros autorizados y su rol en el obrador"
+    },
+    "/obradores/{obradorId}/members/{memberUid}/private/{docId}": {
+      "schema": { "$ref": "#/entities/MemberPrivatePii" },
+      "description": "PII aislado del miembro (email/contacto)"
+    },
+    "/obradores/{obradorId}/settings/{settingId}": {
+      "schema": { "$ref": "#/entities/ObradorSetting" },
+      "description": "Catálogos y configuración compartida del obrador"
+    },
+    "/obradores/{obradorId}/recetas/{recetaId}": {
+      "schema": { "$ref": "#/entities/RecetaDoc" },
+      "description": "Recetas maestras y escandallos BOM sin gluten"
+    },
+    "/obradores/{obradorId}/workers/{workerId}": {
+      "schema": { "$ref": "#/entities/WorkerDoc" },
+      "description": "Personal de planta y hash de PIN"
+    },
+    "/obradores/{obradorId}/pin_vault/{workerId}": {
+      "schema": { "$ref": "#/entities/PinVaultDoc" },
+      "description": "Bóveda de PINs visible exclusivamente para Resp. Calidad"
+    },
+    "/obradores/{obradorId}/records/{recordId}": {
+      "schema": { "$ref": "#/entities/AppccRecordDoc" },
+      "description": "Registros operativos APPCC sincronizados en vivo"
+    }
+  }
+}

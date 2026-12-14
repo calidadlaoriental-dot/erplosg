@@ -1,0 +1,116 @@
+/**
+ * Firestore Security Rules Verification Suite (Phase 0 TDD)
+ * Validates the "Dirty Dozen" adversarial payloads against firestore.rules.
+ * Run against Firebase Rules Unit Testing emulator when available.
+ */
+
+export const DIRTY_DOZEN_PAYLOADS = [
+  {
+    name: '1. Unauthenticated create on records',
+    auth: null,
+    path: 'obradores/obrador_ventilla/records/tmp_bad_1',
+    op: 'create',
+    data: { id: 'tmp_bad_1', obradorId: 'obrador_ventilla', authorUid: 'anon' },
+    expected: 'PERMISSION_DENIED',
+  },
+  {
+    name: '2. Unverified email write',
+    auth: { uid: 'u1', email: 'operario@laoriental.es', email_verified: false },
+    path: 'obradores/obrador_ventilla/records/tmp_bad_2',
+    op: 'create',
+    data: { id: 'tmp_bad_2', obradorId: 'obrador_ventilla', authorUid: 'u1' },
+    expected: 'PERMISSION_DENIED',
+  },
+  {
+    name: '3. Bootstrapped admin email spoof with email_verified=false',
+    auth: { uid: 'spoof', email: 'calidad.laoriental@gmail.com', email_verified: false },
+    path: 'obradores/obrador_ventilla/settings/limits',
+    op: 'create',
+    data: { id: 'limits', obradorId: 'obrador_ventilla', authorUid: 'spoof' },
+    expected: 'PERMISSION_DENIED',
+  },
+  {
+    name: '4. Non-member list scraping on records',
+    auth: { uid: 'outsider', email: 'outsider@example.com', email_verified: true },
+    path: 'obradores/obrador_ventilla/records',
+    op: 'list',
+    expected: 'PERMISSION_DENIED',
+  },
+  {
+    name: '5. Author UID spoofing on create',
+    auth: { uid: 'member_1', email: 'm1@laoriental.es', email_verified: true },
+    path: 'obradores/obrador_ventilla/records/tmp_bad_5',
+    op: 'create',
+    data: { id: 'tmp_bad_5', obradorId: 'obrador_ventilla', authorUid: 'someone_else' },
+    expected: 'PERMISSION_DENIED',
+  },
+  {
+    name: '6. Member self-escalation to admin role',
+    auth: { uid: 'member_1', email: 'm1@laoriental.es', email_verified: true },
+    path: 'obradores/obrador_ventilla/members/member_1',
+    op: 'update',
+    data: { role: 'admin' },
+    expected: 'PERMISSION_DENIED',
+  },
+  {
+    name: '7. Shadow field injection on record create',
+    auth: { uid: 'member_1', email: 'm1@laoriental.es', email_verified: true },
+    path: 'obradores/obrador_ventilla/records/tmp_bad_7',
+    op: 'create',
+    data: { id: 'tmp_bad_7', obradorId: 'obrador_ventilla', authorUid: 'member_1', shadowFlag: true },
+    expected: 'PERMISSION_DENIED',
+  },
+  {
+    name: '8. Oversized / invalid document ID path poisoning',
+    auth: { uid: 'member_1', email: 'm1@laoriental.es', email_verified: true },
+    path: `obradores/obrador_ventilla/records/${'x'.repeat(200)}`,
+    op: 'create',
+    data: { id: 'x'.repeat(200) },
+    expected: 'PERMISSION_DENIED',
+  },
+  {
+    name: '9. Parent obradorId mismatch',
+    auth: { uid: 'member_1', email: 'm1@laoriental.es', email_verified: true },
+    path: 'obradores/obrador_ventilla/records/tmp_bad_9',
+    op: 'create',
+    data: { id: 'tmp_bad_9', obradorId: 'other_obrador', authorUid: 'member_1' },
+    expected: 'PERMISSION_DENIED',
+  },
+  {
+    name: '10. Client timestamp tampering (createdAt != request.time)',
+    auth: { uid: 'member_1', email: 'm1@laoriental.es', email_verified: true },
+    path: 'obradores/obrador_ventilla/records/tmp_bad_10',
+    op: 'create',
+    data: { id: 'tmp_bad_10', obradorId: 'obrador_ventilla', authorUid: 'member_1', createdAt: '2020-01-01T00:00:00Z' },
+    expected: 'PERMISSION_DENIED',
+  },
+  {
+    name: '11. Terminal state mutation on Cerrada record by non-admin',
+    auth: { uid: 'member_1', email: 'm1@laoriental.es', email_verified: true },
+    path: 'obradores/obrador_ventilla/records/ot_closed_1',
+    op: 'update',
+    data: { estado: 'Abierta' },
+    expected: 'PERMISSION_DENIED',
+  },
+  {
+    name: '12. Cross-member PII read on private subcollection',
+    auth: { uid: 'member_1', email: 'm1@laoriental.es', email_verified: true },
+    path: 'obradores/obrador_ventilla/members/member_2/private/pii',
+    op: 'get',
+    expected: 'PERMISSION_DENIED',
+  },
+  {
+    name: '13. Non-Calidad member list/get on pin_vault',
+    auth: { uid: 'member_prod', email: 'prod@laoriental.es', email_verified: true },
+    path: 'obradores/obrador_ventilla/pin_vault/w_carlos',
+    op: 'get',
+    expected: 'PERMISSION_DENIED',
+  },
+  {
+    name: '14. Non-Calidad admin (Direccion) cannot read pin_vault',
+    auth: { uid: 'member_dir', email: 'direccion@laoriental.es', email_verified: true },
+    path: 'obradores/obrador_ventilla/pin_vault',
+    op: 'list',
+    expected: 'PERMISSION_DENIED',
+  },
+] as const;

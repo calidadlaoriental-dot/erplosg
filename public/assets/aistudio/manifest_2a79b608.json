@@ -1,0 +1,36 @@
+{
+  "name": "APPCC Obrador Ventilla",
+  "short_name": "APPCC Ventilla",
+  "description": "Control de calidad APPCC · registros en planta",
+  "start_url": "./index.html",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#2a101c",
+  "theme_color": "#4a2230",
+  "lang": "es",
+  "dir": "ltr",
+  "categories": [
+    "business",
+    "productivity"
+  ],
+  "icons": [
+    {
+      "src": "icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
+  ],
+  "display_override": [
+    "standalone",
+    "browser"
+  ],
+  "prefer_related_applications": false
+}

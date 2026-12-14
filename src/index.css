@@ -1,0 +1,96 @@
+@import "tailwindcss";
+
+@theme {
+  --font-sans: "Plus Jakarta Sans", system-ui, -apple-system, sans-serif;
+  --font-display: "Fraunces", Georgia, serif;
+  --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, monospace;
+  --color-brand-50: #fdf2f6;
+  --color-brand-100: #fae6ee;
+  --color-brand-200: #f3cddc;
+  --color-brand-600: #8e355b;
+  --color-brand-700: #7c2d50;
+  --color-brand-800: #642340;
+  --color-brand-900: #4d1b31;
+}
+
+@layer base {
+  html {
+    font-family: var(--font-sans);
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  button,
+  a,
+  select,
+  input,
+  textarea {
+    touch-action: manipulation;
+  }
+
+  .tabular-nums {
+    font-variant-numeric: tabular-nums;
+  }
+}
+
+/* Ergonomía táctil para tablets/paneles del obrador y móviles */
+@media (pointer: coarse) {
+  html:not([data-touch="false"]) .touch-target {
+    min-height: 48px;
+  }
+}
+
+html[data-touch="true"] .touch-target {
+  min-height: 48px;
+}
+
+html[data-touch="true"] input:not([type="checkbox"]):not([type="radio"]):not([type="hidden"]),
+html[data-touch="true"] select {
+  min-height: 48px;
+  font-size: 16px;
+}
+
+html[data-touch="true"] button:not(.touch-compact) {
+  min-height: 44px;
+}
+
+.pb-safe {
+  padding-bottom: max(0.5rem, env(safe-area-inset-bottom));
+}
+
+.touch-press {
+  transition: transform 120ms cubic-bezier(0.16, 1, 0.3, 1), background-color 150ms ease, border-color 150ms ease;
+}
+
+.touch-press:active {
+  transform: scale(0.98);
+}
+
+@media print {
+  .no-print {
+    display: none !important;
+  }
+  body {
+    background: #ffffff !important;
+    color: #000000 !important;
+  }
+  .print-only {
+    display: block !important;
+  }
+  body.printing-lot-label * {
+    visibility: hidden !important;
+  }
+  body.printing-lot-label .print-label-sheet,
+  body.printing-lot-label .print-label-sheet * {
+    visibility: visible !important;
+  }
+  body.printing-lot-label .print-label-sheet {
+    position: fixed !important;
+    inset: 0 !important;
+    margin: 0 !important;
+    padding: 8mm !important;
+    width: 100% !important;
+    background: #ffffff !important;
+    border: none !important;
+    box-shadow: none !important;
+  }
+}

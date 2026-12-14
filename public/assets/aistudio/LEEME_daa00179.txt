@@ -1,0 +1,30 @@
+APPCC Obrador Ventilla 9.10.163
+
+ARCHIVOS
+  index.html, app.js, app.css   La aplicación
+  sw.js, supabase.js            Arranque sin red y librería de nube
+  config.js                     Supabase, sincronización y Odoo
+  manifest.json, logo.jpg, icon-512.png
+  api/odoo-proxy.js             Puente opcional con Odoo (Vercel)
+  supabase.sql                  Toda la base de datos
+
+INSTALACIÓN
+  1. Copia de seguridad en cada tablet y exporta la tabla registros.
+     No borres datos de ninguna tablet.
+  2. Supabase > Authentication: crea el usuario de planta y desactiva
+     el registro público y los accesos anónimos.
+  3. Cambia el email del final de supabase.sql y ejecútalo entero en
+     SQL Editor. Debe indicar 1 fila insertada (0 si ya estaba autorizado).
+  4. Sube esta carpeta a Vercel.
+  5. En cada tablet: "Nube sin completar" > email y contraseña.
+  6. Guarda un registro de prueba y compruébalo en Supabase y otra tablet.
+
+ACCESO
+  Ya no hay PIN de departamento. Tras conectar la nube, el primer
+  dispositivo pide crear el PIN del Responsable de Calidad. Después, en
+  Trabajadores, crea un PIN para cada persona y un segundo responsable
+  (por si se olvida un PIN). Cambia los PIN de los trabajadores antiguos.
+
+ODOO (opcional)
+  Variables en Vercel: ODOO_URL y PROXY_TOKEN (obligatorio). Usa la ruta
+  /api/odoo-proxy del mismo dominio y pon ese token en la app.

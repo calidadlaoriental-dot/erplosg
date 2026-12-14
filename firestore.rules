@@ -1,0 +1,521 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Pillar 1 / Global Safety Net: Default-deny catch-all
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // --- Global Hardened Primitives ---
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isEmailVerified() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function isValidEmailDocId(email) {
+      return email is string && email.size() >= 3 && email.size() <= 160 && email.matches('^[a-zA-Z0-9._%+\\-]+@[a-zA-Z0-9.\\-]+\\.[a-zA-Z]{2,}$');
+    }
+
+    function isBootstrappedAdmin() {
+      return isEmailVerified() &&
+        request.auth.token.email == 'calidad.laoriental@gmail.com';
+    }
+
+    function memberPath(obradorId, memberUid) {
+      return /databases/$(database)/documents/obradores/$(obradorId)/members/$(memberUid);
+    }
+
+    function invitePath(obradorId, email) {
+      return /databases/$(database)/documents/obradores/$(obradorId)/invites/$(email);
+    }
+
+    function hasActiveInvite(obradorId) {
+      return isEmailVerified() &&
+        request.auth.token.email is string &&
+        exists(invitePath(obradorId, request.auth.token.email)) &&
+        get(invitePath(obradorId, request.auth.token.email)).data.active == true;
+    }
+
+    function isObradorMember(obradorId) {
+      return isEmailVerified() && (
+        isBootstrappedAdmin() ||
+        (
+          exists(memberPath(obradorId, request.auth.uid)) &&
+          get(memberPath(obradorId, request.auth.uid)).data.active == true
+        )
+      );
+    }
+
+    function isObradorAdmin(obradorId) {
+      return isEmailVerified() && (
+        isBootstrappedAdmin() ||
+        (
+          exists(memberPath(obradorId, request.auth.uid)) &&
+          get(memberPath(obradorId, request.auth.uid)).data.active == true &&
+          get(memberPath(obradorId, request.auth.uid)).data.role in ['admin', 'calidad']
+        )
+      );
+    }
+
+    function isObradorCalidadOnly(obradorId) {
+      return isEmailVerified() && (
+        isBootstrappedAdmin() ||
+        (
+          exists(memberPath(obradorId, request.auth.uid)) &&
+          get(memberPath(obradorId, request.auth.uid)).data.active == true &&
+          get(memberPath(obradorId, request.auth.uid)).data.role == 'calidad'
+        )
+      );
+    }
+
+    // --- Validation Blueprints (Anti-Update-Gap) ---
+    function isValidObrador(data, obradorId) {
+      return data.keys().hasAll(['id', 'name', 'ownerId', 'createdAt', 'updatedAt']) &&
+        data.keys().hasOnly(['id', 'name', 'ownerId', 'createdAt', 'updatedAt']) &&
+        isValidId(data.id) &&
+        data.id == obradorId &&
+        data.name is string && data.name.size() >= 2 && data.name.size() <= 120 &&
+        isValidId(data.ownerId) &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidInvite(data, obradorId, inviteEmail) {
+      return data.keys().hasAll(['email', 'obradorId', 'role', 'active', 'addedBy', 'createdAt', 'updatedAt']) &&
+        data.keys().hasOnly(['email', 'obradorId', 'role', 'active', 'addedBy', 'createdAt', 'updatedAt']) &&
+        isValidEmailDocId(inviteEmail) &&
+        data.email is string && data.email == inviteEmail &&
+        isValidId(data.obradorId) &&
+        data.obradorId == obradorId &&
+        data.role is string && data.role.size() <= 32 &&
+        data.role in ['admin', 'calidad', 'produccion', 'logistica', 'limpieza', 'tiendas', 'inspector'] &&
+        data.active is bool &&
+        isValidId(data.addedBy) &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidMember(data, obradorId, memberUid) {
+      return data.keys().hasAll(['uid', 'obradorId', 'displayName', 'role', 'active', 'addedBy', 'createdAt', 'updatedAt']) &&
+        data.keys().hasOnly(['uid', 'obradorId', 'displayName', 'role', 'active', 'addedBy', 'createdAt', 'updatedAt']) &&
+        isValidId(data.uid) &&
+        data.uid == memberUid &&
+        isValidId(data.obradorId) &&
+        data.obradorId == obradorId &&
+        data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 120 &&
+        data.role is string && data.role.size() <= 32 &&
+        data.role in ['admin', 'calidad', 'produccion', 'logistica', 'limpieza', 'tiendas', 'inspector'] &&
+        data.active is bool &&
+        isValidId(data.addedBy) &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidMemberPii(data, memberUid) {
+      return data.keys().hasAll(['uid', 'email', 'updatedAt']) &&
+        data.keys().hasOnly(['uid', 'email', 'updatedAt']) &&
+        isValidId(data.uid) &&
+        data.uid == memberUid &&
+        data.email is string && data.email.size() >= 3 && data.email.size() <= 160 &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidSettingId(settingId) {
+      return settingId in ['instalaciones', 'equipos', 'zonas', 'limits', 'alerts', 'erp'];
+    }
+
+    function isValidSetting(data, obradorId, settingId) {
+      return data.keys().hasAll(['id', 'obradorId', 'authorUid', 'data', 'createdAt', 'updatedAt']) &&
+        data.keys().hasOnly(['id', 'obradorId', 'authorUid', 'data', 'createdAt', 'updatedAt']) &&
+        isValidId(data.id) &&
+        data.id == settingId &&
+        isValidSettingId(settingId) &&
+        isValidId(data.obradorId) &&
+        data.obradorId == obradorId &&
+        isValidId(data.authorUid) &&
+        data.data is map &&
+        data.data.keys().size() <= 30 &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidReceta(data, obradorId, recetaId) {
+      return data.keys().hasAll(['id', 'obradorId', 'authorUid', 'producto', 'siglas', 'activo', 'origenErp', 'payload', 'createdAt', 'updatedAt']) &&
+        data.keys().hasOnly(['id', 'obradorId', 'authorUid', 'producto', 'siglas', 'activo', 'origenErp', 'payload', 'createdAt', 'updatedAt']) &&
+        isValidId(data.id) &&
+        data.id == recetaId &&
+        isValidId(data.obradorId) &&
+        data.obradorId == obradorId &&
+        isValidId(data.authorUid) &&
+        data.producto is string && data.producto.size() >= 1 && data.producto.size() <= 140 &&
+        data.siglas is string && data.siglas.size() >= 1 && data.siglas.size() <= 16 &&
+        data.activo is bool &&
+        data.origenErp is string && data.origenErp.size() <= 20 &&
+        data.origenErp in ['manual', 'odoo', 'rest_api'] &&
+        data.payload is map && data.payload.keys().size() <= 20 &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidWorker(data, obradorId, workerId) {
+      return data.keys().hasAll(['id', 'obradorId', 'authorUid', 'nombre', 'pinHash', 'activo', 'deptos', 'instalacionId', 'createdAt', 'updatedAt']) &&
+        data.keys().hasOnly(['id', 'obradorId', 'authorUid', 'nombre', 'pinHash', 'activo', 'deptos', 'instalacionId', 'createdAt', 'updatedAt']) &&
+        isValidId(data.id) &&
+        data.id == workerId &&
+        isValidId(data.obradorId) &&
+        data.obradorId == obradorId &&
+        isValidId(data.authorUid) &&
+        data.nombre is string && data.nombre.size() >= 1 && data.nombre.size() <= 120 &&
+        data.pinHash is string && data.pinHash.size() >= 32 && data.pinHash.size() <= 160 &&
+        data.activo is bool &&
+        data.deptos is list && data.deptos.size() >= 1 && data.deptos.size() <= 10 &&
+        data.deptos[0] is string &&
+        data.instalacionId is string && data.instalacionId.size() <= 64 &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidPinVaultEntry(data, obradorId, workerId) {
+      return data.keys().hasAll(['workerId', 'obradorId', 'pin', 'updatedBy', 'updatedAt']) &&
+        data.keys().hasOnly(['workerId', 'obradorId', 'pin', 'updatedBy', 'updatedAt']) &&
+        isValidId(data.workerId) &&
+        data.workerId == workerId &&
+        isValidId(data.obradorId) &&
+        data.obradorId == obradorId &&
+        data.pin is string && data.pin.size() >= 4 && data.pin.size() <= 6 &&
+        data.pin.matches('^[0-9]{4,6}$') &&
+        isValidId(data.updatedBy) &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidRecordType(t) {
+      return t in [
+        'temperaturas', 'temp_tienda', 'limpieza', 'limpieza_tienda', 'checklist',
+        'trazabilidad', 'pesadas', 'ot', 'ot_cierre', 'stock_mov', 'stock_min',
+        'stock_seg', 'pedidos', 'recepcion', 'salidas', 'inv_tienda', 'recepcion_tienda',
+        'mermas', 'gluten', 'nc', 'proveedores', 'agua', 'plagas', 'formacion',
+        'auditoria', 'equipos', 'chat', 'audit_log'
+      ];
+    }
+
+    function isValidRecord(data, obradorId, recordId) {
+      return data.keys().hasAll(['id', 'obradorId', 'authorUid', 'type', 'ts', 'fecha', 'instalacionId', 'estado', 'verified', 'payload', 'createdAt', 'updatedAt']) &&
+        data.keys().hasOnly(['id', 'obradorId', 'authorUid', 'type', 'ts', 'fecha', 'instalacionId', 'estado', 'verified', 'payload', 'createdAt', 'updatedAt']) &&
+        isValidId(data.id) &&
+        data.id == recordId &&
+        isValidId(data.obradorId) &&
+        data.obradorId == obradorId &&
+        isValidId(data.authorUid) &&
+        data.type is string && data.type.size() >= 2 && data.type.size() <= 40 &&
+        isValidRecordType(data.type) &&
+        data.ts is number && data.ts > 0 &&
+        data.fecha is string && data.fecha.size() >= 10 && data.fecha.size() <= 20 &&
+        data.fecha.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$') &&
+        data.instalacionId is string && data.instalacionId.size() <= 64 &&
+        data.estado is string && data.estado.size() <= 40 &&
+        data.verified is bool &&
+        data.payload is map && data.payload.keys().size() <= 50 &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    // Connection probe document
+    match /test/{docId} {
+      allow get: if isSignedIn() && docId == 'connection';
+      allow list, write: if false;
+    }
+
+    // --- Obrador Root Workspace ---
+    match /obradores/{obradorId} {
+      allow get: if isValidId(obradorId) && isObradorMember(obradorId);
+      allow list: if isEmailVerified() && (isBootstrappedAdmin() || existing().ownerId == request.auth.uid);
+
+      // Only bootstrapped admin can initialize the obrador workspace (prevents unauthorized workspace hijacking)
+      allow create: if isBootstrappedAdmin() &&
+        isValidId(obradorId) &&
+        isValidObrador(incoming(), obradorId) &&
+        incoming().ownerId == request.auth.uid &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+
+      allow update: if isEmailVerified() &&
+        isValidId(obradorId) &&
+        isValidObrador(incoming(), obradorId) &&
+        isObradorAdmin(obradorId) &&
+        incoming().id == existing().id &&
+        incoming().ownerId == existing().ownerId &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['name', 'updatedAt']);
+
+      allow delete: if false;
+
+      // --- Authorized Terminal / Staff Invites ---
+      match /invites/{inviteEmail} {
+        allow get: if isValidId(obradorId) && isValidEmailDocId(inviteEmail) &&
+          isEmailVerified() && (isObradorAdmin(obradorId) || request.auth.token.email == inviteEmail);
+        allow list: if isValidId(obradorId) && isObradorAdmin(obradorId) && existing().obradorId == obradorId;
+
+        allow create: if isEmailVerified() &&
+          isValidId(obradorId) &&
+          isObradorAdmin(obradorId) &&
+          isValidInvite(incoming(), obradorId, inviteEmail) &&
+          incoming().addedBy == request.auth.uid &&
+          incoming().createdAt == request.time &&
+          incoming().updatedAt == request.time &&
+          exists(/databases/$(database)/documents/obradores/$(obradorId));
+
+        allow update: if isEmailVerified() &&
+          isValidId(obradorId) &&
+          isObradorAdmin(obradorId) &&
+          isValidInvite(incoming(), obradorId, inviteEmail) &&
+          incoming().email == existing().email &&
+          incoming().obradorId == existing().obradorId &&
+          incoming().addedBy == existing().addedBy &&
+          incoming().createdAt == existing().createdAt &&
+          incoming().updatedAt == request.time &&
+          incoming().diff(existing()).affectedKeys().hasOnly(['role', 'active', 'updatedAt']);
+
+        allow delete: if isValidId(obradorId) && isValidEmailDocId(inviteEmail) && isObradorAdmin(obradorId);
+      }
+
+      // --- Members (Master Gate) ---
+      match /members/{memberUid} {
+        allow get: if isValidId(obradorId) && isValidId(memberUid) &&
+          isEmailVerified() && (request.auth.uid == memberUid || isObradorAdmin(obradorId));
+        allow list: if isValidId(obradorId) &&
+          isEmailVerified() && (isObradorAdmin(obradorId) || existing().uid == request.auth.uid);
+
+        allow create: if isEmailVerified() &&
+          isValidId(obradorId) &&
+          isValidId(memberUid) &&
+          isValidMember(incoming(), obradorId, memberUid) &&
+          incoming().addedBy == request.auth.uid &&
+          incoming().createdAt == request.time &&
+          incoming().updatedAt == request.time &&
+          exists(/databases/$(database)/documents/obradores/$(obradorId)) && (
+            isObradorAdmin(obradorId) ||
+            (
+              memberUid == request.auth.uid &&
+              hasActiveInvite(obradorId) &&
+              incoming().role == get(invitePath(obradorId, request.auth.token.email)).data.role
+            )
+          );
+
+        allow update: if isEmailVerified() &&
+          isValidId(obradorId) &&
+          isValidId(memberUid) &&
+          isValidMember(incoming(), obradorId, memberUid) &&
+          isObradorAdmin(obradorId) &&
+          incoming().uid == existing().uid &&
+          incoming().obradorId == existing().obradorId &&
+          incoming().addedBy == existing().addedBy &&
+          incoming().createdAt == existing().createdAt &&
+          incoming().updatedAt == request.time &&
+          incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'role', 'active', 'updatedAt']);
+
+        allow delete: if isValidId(obradorId) && isValidId(memberUid) && isObradorAdmin(obradorId);
+
+        // --- Private PII Subcollection ---
+        match /private/{docId} {
+          allow get: if isValidId(obradorId) && isValidId(memberUid) && isValidId(docId) &&
+            isEmailVerified() && (request.auth.uid == memberUid || isObradorAdmin(obradorId));
+          allow list: if isValidId(obradorId) && isValidId(memberUid) &&
+            isEmailVerified() && (request.auth.uid == memberUid || isObradorAdmin(obradorId));
+
+          allow create: if isEmailVerified() &&
+            isValidId(obradorId) &&
+            isValidId(memberUid) &&
+            docId == 'pii' &&
+            (request.auth.uid == memberUid || isObradorAdmin(obradorId)) &&
+            isValidMemberPii(incoming(), memberUid) &&
+            incoming().updatedAt == request.time;
+
+          allow update: if isEmailVerified() &&
+            isValidId(obradorId) &&
+            isValidId(memberUid) &&
+            docId == 'pii' &&
+            (request.auth.uid == memberUid || isObradorAdmin(obradorId)) &&
+            isValidMemberPii(incoming(), memberUid) &&
+            incoming().uid == existing().uid &&
+            incoming().updatedAt == request.time &&
+            incoming().diff(existing()).affectedKeys().hasOnly(['email', 'updatedAt']);
+
+          allow delete: if false;
+        }
+      }
+
+      // --- Shared Settings / Catalogs ---
+      match /settings/{settingId} {
+        allow get: if isValidId(obradorId) && isValidId(settingId) && isObradorMember(obradorId);
+        allow list: if isValidId(obradorId) && isObradorMember(obradorId) && existing().obradorId == obradorId;
+
+        allow create: if isEmailVerified() &&
+          isValidId(obradorId) &&
+          isValidId(settingId) &&
+          isValidSetting(incoming(), obradorId, settingId) &&
+          incoming().authorUid == request.auth.uid &&
+          incoming().createdAt == request.time &&
+          incoming().updatedAt == request.time &&
+          exists(/databases/$(database)/documents/obradores/$(obradorId)) &&
+          isObradorAdmin(obradorId);
+
+        allow update: if isEmailVerified() &&
+          isValidId(obradorId) &&
+          isValidId(settingId) &&
+          isValidSetting(incoming(), obradorId, settingId) &&
+          isObradorAdmin(obradorId) &&
+          incoming().id == existing().id &&
+          incoming().obradorId == existing().obradorId &&
+          incoming().authorUid == existing().authorUid &&
+          incoming().createdAt == existing().createdAt &&
+          incoming().updatedAt == request.time &&
+          incoming().diff(existing()).affectedKeys().hasOnly(['data', 'updatedAt']);
+
+        allow delete: if false;
+      }
+
+      // --- Master Recipes (Manual & ERP BOM) ---
+      match /recetas/{recetaId} {
+        allow get: if isValidId(obradorId) && isValidId(recetaId) && isObradorMember(obradorId);
+        allow list: if isValidId(obradorId) && isObradorMember(obradorId) && existing().obradorId == obradorId;
+
+        allow create: if isEmailVerified() &&
+          isValidId(obradorId) &&
+          isValidId(recetaId) &&
+          isValidReceta(incoming(), obradorId, recetaId) &&
+          incoming().authorUid == request.auth.uid &&
+          incoming().createdAt == request.time &&
+          incoming().updatedAt == request.time &&
+          exists(/databases/$(database)/documents/obradores/$(obradorId)) &&
+          isObradorMember(obradorId);
+
+        allow update: if isEmailVerified() &&
+          isValidId(obradorId) &&
+          isValidId(recetaId) &&
+          isValidReceta(incoming(), obradorId, recetaId) &&
+          isObradorAdmin(obradorId) &&
+          incoming().id == existing().id &&
+          incoming().obradorId == existing().obradorId &&
+          incoming().authorUid == existing().authorUid &&
+          incoming().createdAt == existing().createdAt &&
+          incoming().updatedAt == request.time &&
+          incoming().diff(existing()).affectedKeys().hasOnly(['producto', 'siglas', 'activo', 'origenErp', 'payload', 'updatedAt']);
+
+        allow delete: if isValidId(obradorId) && isValidId(recetaId) && isObradorAdmin(obradorId);
+      }
+
+      // --- Authorized Plant Workers (PIN Hashes) ---
+      match /workers/{workerId} {
+        allow get: if isValidId(obradorId) && isValidId(workerId) && isObradorMember(obradorId);
+        allow list: if isValidId(obradorId) && isObradorMember(obradorId) && existing().obradorId == obradorId;
+
+        allow create: if isEmailVerified() &&
+          isValidId(obradorId) &&
+          isValidId(workerId) &&
+          isValidWorker(incoming(), obradorId, workerId) &&
+          incoming().authorUid == request.auth.uid &&
+          incoming().createdAt == request.time &&
+          incoming().updatedAt == request.time &&
+          exists(/databases/$(database)/documents/obradores/$(obradorId)) &&
+          isObradorAdmin(obradorId);
+
+        allow update: if isEmailVerified() &&
+          isValidId(obradorId) &&
+          isValidId(workerId) &&
+          isValidWorker(incoming(), obradorId, workerId) &&
+          isObradorAdmin(obradorId) &&
+          incoming().id == existing().id &&
+          incoming().obradorId == existing().obradorId &&
+          incoming().authorUid == existing().authorUid &&
+          incoming().createdAt == existing().createdAt &&
+          incoming().updatedAt == request.time &&
+          incoming().diff(existing()).affectedKeys().hasOnly(['nombre', 'pinHash', 'activo', 'deptos', 'instalacionId', 'updatedAt']);
+
+        allow delete: if isValidId(obradorId) && isValidId(workerId) && isObradorAdmin(obradorId);
+      }
+
+      // --- Calidad-Only Worker PIN Vault (Strictly Isolated from All Other Roles) ---
+      match /pin_vault/{workerId} {
+        allow get: if isValidId(obradorId) && isValidId(workerId) && isObradorCalidadOnly(obradorId);
+        allow list: if isValidId(obradorId) && isObradorCalidadOnly(obradorId) && existing().obradorId == obradorId;
+
+        allow create: if isEmailVerified() &&
+          isValidId(obradorId) &&
+          isValidId(workerId) &&
+          isObradorCalidadOnly(obradorId) &&
+          isValidPinVaultEntry(incoming(), obradorId, workerId) &&
+          incoming().updatedBy == request.auth.uid &&
+          incoming().updatedAt == request.time &&
+          exists(/databases/$(database)/documents/obradores/$(obradorId));
+
+        allow update: if isEmailVerified() &&
+          isValidId(obradorId) &&
+          isValidId(workerId) &&
+          isObradorCalidadOnly(obradorId) &&
+          isValidPinVaultEntry(incoming(), obradorId, workerId) &&
+          incoming().workerId == existing().workerId &&
+          incoming().obradorId == existing().obradorId &&
+          incoming().updatedBy == request.auth.uid &&
+          incoming().updatedAt == request.time &&
+          incoming().diff(existing()).affectedKeys().hasOnly(['pin', 'updatedBy', 'updatedAt']);
+
+        allow delete: if isValidId(obradorId) && isValidId(workerId) && isObradorCalidadOnly(obradorId);
+      }
+
+      // --- Operational APPCC Records (Live Multi-Device Sync) ---
+      match /records/{recordId} {
+        allow get: if isValidId(obradorId) && isValidId(recordId) && isObradorMember(obradorId);
+        allow list: if isValidId(obradorId) && isObradorMember(obradorId) && existing().obradorId == obradorId;
+
+        allow create: if isEmailVerified() &&
+          isValidId(obradorId) &&
+          isValidId(recordId) &&
+          isValidRecord(incoming(), obradorId, recordId) &&
+          incoming().authorUid == request.auth.uid &&
+          incoming().createdAt == request.time &&
+          incoming().updatedAt == request.time &&
+          exists(/databases/$(database)/documents/obradores/$(obradorId)) &&
+          isObradorMember(obradorId);
+
+        allow update: if isEmailVerified() &&
+          isValidId(obradorId) &&
+          isValidId(recordId) &&
+          isValidRecord(incoming(), obradorId, recordId) &&
+          isObradorMember(obradorId) &&
+          incoming().id == existing().id &&
+          incoming().obradorId == existing().obradorId &&
+          incoming().authorUid == existing().authorUid &&
+          incoming().type == existing().type &&
+          incoming().createdAt == existing().createdAt &&
+          incoming().updatedAt == request.time && (
+            isObradorAdmin(obradorId) ||
+            (
+              existing().estado != 'Cerrada' && (
+                incoming().diff(existing()).affectedKeys().hasOnly(['estado', 'payload', 'updatedAt']) ||
+                incoming().diff(existing()).affectedKeys().hasOnly(['verified', 'payload', 'updatedAt'])
+              )
+            )
+          );
+
+        allow delete: if isValidId(obradorId) && isValidId(recordId) && isObradorAdmin(obradorId);
+      }
+    }
+  }
+}

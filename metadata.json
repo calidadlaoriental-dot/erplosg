@@ -1,0 +1,6 @@
+{
+  "name": "APPCC Obrador Ventilla — La Oriental",
+  "description": "Sistema integral de gestión de producción, trazabilidad FIFO/FEFO, stock en tiempo real y control de calidad APPCC para obrador artesanal sin gluten.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
